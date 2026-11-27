@@ -1,0 +1,198 @@
+// Skema data prototipe "Malang Kerja Terhubung" (MKT)
+// Mengikuti T2.1 Kebutuhan Sistem (FR-1..FR-10), T2.4 Arsitektur Sistem Empat Lapis
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  JOBSEEKER
+  COMPANY
+  ADMIN
+}
+
+enum JobType {
+  FULL_TIME
+  PART_TIME
+  MAGANG
+  KONTRAK
+  HARIAN
+}
+
+enum ApplicationStatus {
+  DIAJUKAN
+  DILIHAT
+  WAWANCARA
+  DITERIMA
+  DITOLAK
+}
+
+enum ListingStatus {
+  MENUNGGU_VERIFIKASI
+  AKTIF
+  DITOLAK
+  NONAKTIF
+}
+
+enum SkillLevel {
+  DASAR
+  MENENGAH
+  MAHIR
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         Role
+  createdAt    DateTime @default(now())
+
+  jobSeeker JobSeekerProfile?
+  company   Company?
+  adminName String?
+
+  @@map("users")
+}
+
+// FR-1: registrasi & profil pencari kerja (pendidikan, pengalaman, keterampilan, sertifikasi)
+model JobSeekerProfile {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName     String
+  kecamatan    String
+  pendidikan   String // mis. SMA, SMK, D3, S1
+  jurusan      String?
+  pengalaman   String? // ringkasan pengalaman kerja
+  sertifikasi  String? // daftar sertifikasi, dipisah koma
+  createdAt    DateTime @default(now())
+
+  skills       JobSeekerSkill[]
+  applications Application[]
+
+  @@map("job_seeker_profiles")
+}
+
+// FR-2: registrasi & profil perusahaan
+model Company {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyName String
+  industri    String
+  kecamatan   String
+  deskripsi   String?
+  verified    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  listings JobListing[]
+
+  @@map("companies")
+}
+
+// Katalog skill baku (dikelola Admin) -- FR-6 rekomendasi pelatihan butuh daftar skill terstandar
+model Skill {
+  id       String @id @default(cuid())
+  name     String @unique
+  kategori String // mis. Teknis, Administratif, Soft Skill
+
+  jobSeekerSkills JobSeekerSkill[]
+  requiredSkills  ListingSkill[]
+  trainingSkills  TrainingSkill[]
+
+  @@map("skills")
+}
+
+model JobSeekerSkill {
+  id         String     @id @default(cuid())
+  profileId  String
+  profile    JobSeekerProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  skillId    String
+  skill      Skill      @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  level      SkillLevel @default(DASAR)
+
+  @@unique([profileId, skillId])
+  @@map("job_seeker_skills")
+}
+
+// FR-3: lowongan dengan posisi, persyaratan, lokasi, jenis pekerjaan, batas waktu
+model JobListing {
+  id            String        @id @default(cuid())
+  companyId     String
+  company       Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  title         String
+  deskripsi     String
+  kecamatan     String
+  jobType       JobType
+  gajiMin       Int?
+  gajiMax       Int?
+  batasLamaran  DateTime
+  status        ListingStatus @default(MENUNGGU_VERIFIKASI)
+  catatanAdmin  String? // alasan verifikasi/penolakan -- FR-9
+  createdAt     DateTime      @default(now())
+
+  requiredSkills ListingSkill[]
+  applications   Application[]
+
+  @@map("job_listings")
+}
+
+model ListingSkill {
+  id        String     @id @default(cuid())
+  listingId String
+  listing   JobListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  skillId   String
+  skill     Skill      @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  wajib     Boolean    @default(true) // true = skill wajib, false = skill tambahan (nilai plus)
+
+  @@unique([listingId, skillId])
+  @@map("listing_skills")
+}
+
+// FR-8: lamar lowongan & pantau status
+model Application {
+  id         String            @id @default(cuid())
+  profileId  String
+  profile    JobSeekerProfile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  listingId  String
+  listing    JobListing        @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  status     ApplicationStatus @default(DIAJUKAN)
+  matchScore Float // skor kecocokan rule-based pada saat melamar -- FR-5
+  createdAt  DateTime          @default(now())
+
+  @@unique([profileId, listingId])
+  @@map("applications")
+}
+
+// FR-7: katalog pelatihan untuk rekomendasi menutup kesenjangan skill
+model TrainingProgram {
+  id              String   @id @default(cuid())
+  title           String
+  penyelenggara   String
+  deskripsi       String
+  durasi          String // mis. "3 hari", "40 jam"
+  moda            String // Daring/Luring/Hybrid
+  tautan          String?
+  createdAt       DateTime @default(now())
+
+  skills TrainingSkill[]
+
+  @@map("training_programs")
+}
+
+model TrainingSkill {
+  id          String          @id @default(cuid())
+  trainingId  String
+  training    TrainingProgram @relation(fields: [trainingId], references: [id], onDelete: Cascade)
+  skillId     String
+  skill       Skill           @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([trainingId, skillId])
+  @@map("training_skills")
+}

@@ -1,0 +1,19 @@
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      # DB disimpan di named volume (bukan di folder bind-mount project) karena
+      # SQLite di atas bind-mount Windows/WSL2 sering gagal lock file ("Error code 14").
+      DATABASE_URL: "file:/data/dev.db"
+      SESSION_SECRET: "mkt-prototype-dev-secret-change-me"
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+      - /app/src/generated
+      - sqlite-data:/data
+
+volumes:
+  sqlite-data:
