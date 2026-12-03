@@ -2,15 +2,22 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 
 const COOKIE_NAME = "mkt_session";
-const SECRET = process.env.SESSION_SECRET ?? "insecure-dev-secret";
 
 export type SessionPayload = {
   userId: string;
   role: "JOBSEEKER" | "COMPANY" | "ADMIN";
 };
 
+function getSecret() {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new Error("SESSION_SECRET must be set to a random value of at least 32 characters.");
+  }
+  return secret;
+}
+
 function sign(value: string) {
-  return createHmac("sha256", SECRET).update(value).digest("hex");
+  return createHmac("sha256", getSecret()).update(value).digest("hex");
 }
 
 function encode(payload: SessionPayload) {
@@ -38,6 +45,7 @@ export async function createSession(payload: SessionPayload) {
   store.set(COOKIE_NAME, encode(payload), {
     httpOnly: true,
     sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: 60 * 60 * 24 * 7,
   });

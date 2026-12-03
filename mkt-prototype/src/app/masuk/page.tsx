@@ -39,7 +39,7 @@ export default async function MasukPage({
             type="email"
             required
             className={inputClass}
-            placeholder="nama@contoh.id"
+            placeholder="nama@email.com"
           />
         </Field>
         <Field label="Kata sandi">
