@@ -38,6 +38,11 @@ environment saat aplikasi dijalankan; akun yang sama diperbarui dengan kredensia
 pada setiap startup. Pendaftaran pencari kerja dan perusahaan tetap tersedia melalui portal
 masing-masing.
 
+Cookie sesi mengikuti protokol HTTPS yang diteruskan reverse proxy melalui
+`X-Forwarded-Proto`. Jika HTTPS diterminasi oleh proxy yang tidak mengirim header tersebut,
+atur `SESSION_COOKIE_SECURE=true` di `.env`. Untuk akses langsung melalui HTTP di port 8080,
+biarkan `SESSION_COOKIE_SECURE=false`.
+
 Untuk memperbarui aplikasi:
 
 ```bash

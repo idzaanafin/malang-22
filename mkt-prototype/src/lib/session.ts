@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 
 const COOKIE_NAME = "mkt_session";
 
@@ -42,10 +42,17 @@ function decode(token: string): SessionPayload | null {
 
 export async function createSession(payload: SessionPayload) {
   const store = await cookies();
+  const forwardedProto = (await headers())
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    .trim()
+    .toLowerCase();
   store.set(COOKIE_NAME, encode(payload), {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure:
+      process.env.SESSION_COOKIE_SECURE === "true" ||
+      (process.env.NODE_ENV === "production" && forwardedProto === "https"),
     path: "/",
     maxAge: 60 * 60 * 24 * 7,
   });
